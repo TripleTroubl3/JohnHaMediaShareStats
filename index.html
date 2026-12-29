@@ -71,6 +71,7 @@
                                     <th class="sortable-header" data-sort="title" data-type="songs" role="button" tabindex="0" aria-sort="none">Song <span class="sort-icon" aria-hidden="true">⇅</span></th>
                                     <th class="sortable-header sorted-column" data-sort="count" data-type="songs" role="button" tabindex="0" aria-sort="descending">Requests <span class="sort-icon" aria-hidden="true">▼</span></th>
                                     <th class="sortable-header" data-sort="totalSeconds" data-type="songs" role="button" tabindex="0" aria-sort="none">Total Time <span class="sort-icon" aria-hidden="true">⇅</span></th>
+                                    <th class="sortable-header" data-sort="lastRequestedAt" data-type="songs" role="button" tabindex="0" aria-sort="none">Last Requested <span class="sort-icon" aria-hidden="true">⇅</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -146,6 +147,20 @@
                 <span id="modal-song-total" class="user-total"></span>
             </div>
             <div class="table-container" id="modal-song-users-container">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Song Request Dates -->
+    <div id="song-dates-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-song-dates-title">
+        <div class="modal-content">
+            <button class="close-btn song-dates-close-btn" aria-label="Close modal">&times;</button>
+            <div class="user-header">
+                <h3 id="modal-song-dates-title">Request History</h3>
+                <span id="modal-song-dates-total" class="user-total"></span>
+            </div>
+            <div class="table-container" id="modal-song-dates-container">
                 <!-- Populated by JS -->
             </div>
         </div>

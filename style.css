@@ -563,4 +563,18 @@ button.btn {
     vertical-align: middle;
 }
 
+/* Last Requested Column & Request History Modal */
+.last-requested-cell {
+    white-space: nowrap;
+}
+
+.last-requested-btn {
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+#song-dates-modal table tbody tr {
+    cursor: default;
+}
+
 

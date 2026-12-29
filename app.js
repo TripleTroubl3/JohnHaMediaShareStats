@@ -36,8 +36,9 @@ function setupEventListeners() {
 
     const userModal = document.getElementById('user-modal');
     const songModal = document.getElementById('song-modal');
+    const songDatesModal = document.getElementById('song-dates-modal');
 
-    [userModal, songModal].forEach(modal => {
+    [userModal, songModal, songDatesModal].forEach(modal => {
         if (!modal) return;
         const closeBtn = modal.querySelector('.close-btn');
         if (closeBtn) {
@@ -48,7 +49,7 @@ function setupEventListeners() {
     });
 
     window.addEventListener('click', (event) => {
-        if (event.target === userModal || event.target === songModal) {
+        if (event.target === userModal || event.target === songModal || event.target === songDatesModal) {
             closeModal(event.target);
         }
         if (!event.target.closest('.message-badge')) {
@@ -173,15 +174,28 @@ function debounce(fn, delay) {
 
 function createSongRow(song, rank) {
     const tr = document.createElement('tr');
+    const lastRequestedCell = song.lastRequestedAt
+        ? `<button type="button" class="link-btn last-requested-btn" title="${escapeHtml(formatExactDate(song.lastRequestedAt))} — Click to view all request dates">${formatRelativeTime(song.lastRequestedAt)}</button>`
+        : '<span style="color:#666;">—</span>';
+
     tr.innerHTML = `
         <td>${rank}</td>
         <td><a href="https://youtu.be/${escapeHtml(song.videoId)}" target="_blank" rel="noopener noreferrer" class="song-link">${escapeHtml(song.title)}</a></td>
         <td>${song.count}</td>
         <td>${formatTime(song.totalSeconds)}</td>
+        <td class="last-requested-cell">${lastRequestedCell}</td>
     `;
 
+    const lastRequestedBtn = tr.querySelector('.last-requested-btn');
+    if (lastRequestedBtn) {
+        lastRequestedBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openSongDatesModal(song);
+        });
+    }
+
     tr.addEventListener('click', (e) => {
-        if (!e.target.closest('a.song-link')) {
+        if (!e.target.closest('a.song-link') && !e.target.closest('.last-requested-btn')) {
             openSongModal(song);
         }
     });
@@ -237,6 +251,12 @@ function sortData(dataset, sortField, sortDirection = 'desc') {
         let valA = a[sortField];
         let valB = b[sortField];
 
+        if (sortField === 'lastRequestedAt') {
+            const timeA = valA ? Date.parse(valA) || 0 : 0;
+            const timeB = valB ? Date.parse(valB) || 0 : 0;
+            return sortDirection === 'asc' ? timeA - timeB : timeB - timeA;
+        }
+
         if (typeof valA === 'string' && typeof valB === 'string') {
             const cmp = valA.localeCompare(valB, undefined, { sensitivity: 'base' });
             return sortDirection === 'asc' ? cmp : -cmp;
@@ -263,7 +283,8 @@ function renderTable(type) {
         const emptyMsg = state.searchQuery 
             ? `No ${isSongs ? 'songs' : 'users'} found matching "${escapeHtml(state.searchQuery)}".`
             : `No ${isSongs ? 'songs' : 'users'} found.`;
-        tr.innerHTML = `<td colspan="4" class="empty-state">${emptyMsg}</td>`;
+        const colCount = isSongs ? 5 : 4;
+        tr.innerHTML = `<td colspan="${colCount}" class="empty-state">${emptyMsg}</td>`;
         tbody.appendChild(tr);
         if (showMoreContainer) showMoreContainer.style.display = 'none';
         return;
@@ -417,12 +438,23 @@ function renderData(data) {
 
     // Setup Recent Requests
     allRecentRequests = data.recentRequests || [];
+    allSongRequests = data.songRequests || {};
     renderRecentRequests(allRecentRequests);
 
     applyUrlRouting();
 }
 
 let allRecentRequests = [];
+let allSongRequests = {};
+
+function formatExactDate(dateString) {
+    if (!dateString) return '—';
+    return new Date(dateString).toLocaleString('en-US', {
+        timeZone: 'America/Chicago',
+        dateStyle: 'medium',
+        timeStyle: 'short'
+    });
+}
 
 function formatRelativeTime(dateString) {
     if (!dateString) return '';
@@ -574,6 +606,7 @@ function openUserModal(user) {
                     <th>Song</th>
                     <th>Requests</th>
                     <th>Total Time</th>
+                    <th>Last Requested</th>
                 </tr>
             </thead>
         `;
@@ -582,6 +615,9 @@ function openUserModal(user) {
         if (filtered.length > 0) {
             filtered.forEach(song => {
                 const tr = document.createElement('tr');
+                const lastReqCell = song.lastRequestedAt
+                    ? `<button type="button" class="link-btn last-requested-btn" title="${escapeHtml(formatExactDate(song.lastRequestedAt))} — Click to view all request dates">${formatRelativeTime(song.lastRequestedAt)}</button>`
+                    : '<span style="color:#666;">—</span>';
                 tr.innerHTML = `
                     <td>
                         <a href="https://youtu.be/${escapeHtml(song.videoId)}" target="_blank" rel="noopener noreferrer" class="song-link">${escapeHtml(song.title)}</a>
@@ -589,8 +625,23 @@ function openUserModal(user) {
                     </td>
                     <td>${song.count}</td>
                     <td>${formatTime(song.totalSeconds)}</td>
+                    <td class="last-requested-cell">${lastReqCell}</td>
                 `;
                 tr.title = `Click row to view all requests for "${song.title}"`;
+                const lastReqBtn = tr.querySelector('.last-requested-btn');
+                if (lastReqBtn) {
+                    lastReqBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const songObj = allGlobalSongs.find(s => s.videoId === song.videoId) || {
+                            videoId: song.videoId,
+                            title: song.title,
+                            count: song.count,
+                            totalSeconds: song.totalSeconds,
+                            lastRequestedAt: song.lastRequestedAt
+                        };
+                        openSongDatesModal(songObj);
+                    });
+                }
                 tr.addEventListener('click', (e) => {
                     const badge = e.target.closest('.message-badge');
                     if (badge) {
@@ -602,7 +653,7 @@ function openUserModal(user) {
                         }
                         return;
                     }
-                    if (!e.target.closest('a.song-link')) {
+                    if (!e.target.closest('a.song-link') && !e.target.closest('.last-requested-btn')) {
                         const songObj = allGlobalSongs.find(s => s.videoId === song.videoId) || {
                             videoId: song.videoId,
                             title: song.title,
@@ -616,7 +667,7 @@ function openUserModal(user) {
             });
         } else {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td colspan="3" class="empty-state">No songs found matching "${escapeHtml(query)}".</td>`;
+            tr.innerHTML = `<td colspan="4" class="empty-state">No songs found matching "${escapeHtml(query)}".</td>`;
             tbody.appendChild(tr);
         }
 
@@ -697,6 +748,74 @@ function openSongModal(song) {
     updateUrlHash({ song: song.videoId, user: null });
 }
 
+function openSongDatesModal(song) {
+    const modal = document.getElementById('song-dates-modal');
+    const modalTitle = document.getElementById('modal-song-dates-title');
+    const modalTotal = document.getElementById('modal-song-dates-total');
+    const modalContainer = document.getElementById('modal-song-dates-container');
+
+    if (!modal || !modalContainer) return;
+
+    const requests = allSongRequests[song.videoId] || [];
+
+    modalTitle.textContent = `Request History for "${song.title}"`;
+    modalTotal.textContent = `Total Recorded Requests: ${requests.length}`;
+
+    const table = document.createElement('table');
+    table.innerHTML = `
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Date / Time</th>
+                <th>Relative</th>
+                <th>Requested By</th>
+                <th>Duration</th>
+            </tr>
+        </thead>
+    `;
+    const tbody = document.createElement('tbody');
+
+    if (requests.length > 0) {
+        requests.forEach((req, index) => {
+            const tr = document.createElement('tr');
+            const createdAt = typeof req === 'string' ? req : req.createdAt;
+            const username = typeof req === 'object' && req.username ? req.username : 'Unknown';
+            const duration = typeof req === 'object' ? (req.duration || 0) : 0;
+
+            tr.innerHTML = `
+                <td>${index + 1}</td>
+                <td class="recent-time">${escapeHtml(formatExactDate(createdAt))}</td>
+                <td class="recent-time">${formatRelativeTime(createdAt)}</td>
+                <td><button class="link-btn user-link" type="button">${escapeHtml(username)}</button></td>
+                <td>${formatTime(duration)}</td>
+            `;
+
+            const userBtn = tr.querySelector('.user-link');
+            if (userBtn) {
+                userBtn.addEventListener('click', () => {
+                    const userObj = allUsers.find(item => item.username.toLowerCase() === username.toLowerCase());
+                    if (userObj) {
+                        closeModal(modal);
+                        openUserModal(userObj);
+                    }
+                });
+            }
+
+            tbody.appendChild(tr);
+        });
+    } else {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td colspan="5" class="empty-state">No request history found.</td>`;
+        tbody.appendChild(tr);
+    }
+
+    table.appendChild(tbody);
+    modalContainer.innerHTML = '';
+    modalContainer.appendChild(table);
+
+    openModal(modal);
+}
+
 function openModal(modal) {
     if (!modal) return;
     modal.style.display = 'block';
@@ -716,7 +835,11 @@ function closeModal(modal) {
 }
 
 function closeAllModals() {
-    const modals = [document.getElementById('user-modal'), document.getElementById('song-modal')];
+    const modals = [
+        document.getElementById('user-modal'),
+        document.getElementById('song-modal'),
+        document.getElementById('song-dates-modal')
+    ];
     modals.forEach(m => {
         if (m) m.style.display = 'none';
     });
