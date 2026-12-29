@@ -59,7 +59,7 @@ function setupEventListeners() {
 
     window.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
-            closeAllModals();
+            closeTopModal();
         }
     });
 
@@ -816,8 +816,11 @@ function openSongDatesModal(song) {
     openModal(modal);
 }
 
+let modalZIndex = 1000;
+
 function openModal(modal) {
     if (!modal) return;
+    modal.style.zIndex = ++modalZIndex;
     modal.style.display = 'block';
     document.body.classList.add('modal-open');
     const closeBtn = modal.querySelector('.close-btn');
@@ -827,11 +830,20 @@ function openModal(modal) {
 function closeModal(modal) {
     if (!modal) return;
     modal.style.display = 'none';
+    modal.style.zIndex = '';
     const anyOpen = document.querySelector('.modal[style*="display: block"]');
     if (!anyOpen) {
+        modalZIndex = 1000;
         document.body.classList.remove('modal-open');
         updateUrlHash({ user: null, song: null });
     }
+}
+
+function closeTopModal() {
+    const openModals = Array.from(document.querySelectorAll('.modal[style*="display: block"]'));
+    if (openModals.length === 0) return;
+    openModals.sort((a, b) => (parseInt(a.style.zIndex, 10) || 1000) - (parseInt(b.style.zIndex, 10) || 1000));
+    closeModal(openModals[openModals.length - 1]);
 }
 
 function closeAllModals() {
@@ -841,8 +853,12 @@ function closeAllModals() {
         document.getElementById('song-dates-modal')
     ];
     modals.forEach(m => {
-        if (m) m.style.display = 'none';
+        if (m) {
+            m.style.display = 'none';
+            m.style.zIndex = '';
+        }
     });
+    modalZIndex = 1000;
     document.body.classList.remove('modal-open');
     updateUrlHash({ user: null, song: null });
 }
